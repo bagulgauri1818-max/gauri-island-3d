@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Gauri's Island 3D — Walk Inside</title>
+<style>
+  body{margin:0; overflow:hidden; font-family:'Segoe UI',Arial; background:#0A1628;}
+  #ui{position:fixed; top:16px; left:16px; right:16px; z-index:10; display:flex; justify-content:space-between; pointer-events:none;}
+  .pill{background:rgba(0,0,0,0.6); color:white; padding:10px 14px; border-radius:20px; font-size:13px; font-weight:700; backdrop-filter:blur(6px);}
+  #whisper{position:fixed; bottom:20px; left:50%; transform:translateX(-50%); width:min(520px,90%); background:rgba(255,251,245,0.95); padding:16px 18px; border-radius:16px; font-size:14px; line-height:1.6; color:#2B1A2E; box-shadow:0 10px 30px rgba(0,0,0,0.4); display:none; z-index:10;}
+  #start{position:fixed; inset:0; background:rgba(10,22,40,0.92); display:flex; align-items:center; justify-content:center; z-index:20; text-align:center; padding:20px;}
+  .box{background:#FFFBF5; padding:32px 28px; border-radius:22px; max-width:480px;}
+  .box h1{font-size:26px; color:#2B1A2E; line-height:1.2;} .box h1 span{color:#E86A4A;}
+  .box p{color:#5A4A4A; font-size:14px; line-height:1.7; margin:12px 0 18px;}
+  .box button{background:#E86A4A; color:white; border:none; padding:14px; width:100%; border-radius:14px; font-weight:800; cursor:pointer; font-size:14px;}
+  .hint{font-size:12px; color:#999; margin-top:10px;}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+<div id="ui"><div class="pill">🏝️ Gauri's Island — 3D</div><div class="pill">⭐ <span id="score">0</span> / 5 &nbsp;•&nbsp; WASD + Mouse</div></div>
+<div id="whisper"></div>
+<div id="start"><div class="box">
+  <h1>Gauri's Island<br><span>Walk Inside It.</span></h1>
+  <p>This is not a kids game.<br>This is a small 3D world. You are inside it.<br><br>Walk to the lighthouse, the trees, the house.<br>Find 5 golden stars hidden on the island.</p>
+  <button onclick="startGame()">▶ ENTER THE ISLAND</button>
+  <div class="hint">Controls: W A S D to walk • Move mouse to look • Click to lock mouse</div>
+</div></div>
+
+<script>
+let scene, camera, renderer, player = {x:0, z:12, rotY:0};
+let keys = {}, stars = [], score = 0, started = false;
+let yaw = 0, pitch = 0;
+
+function startGame(){
+  document.getElementById('start').style.display = 'none';
+  document.body.requestPointerLock();
+  started = true;
+}
+
+document.addEventListener('mousemove', (e)=>{
+  if(!started || document.pointerLockElement !== document.body) return;
+  yaw -= e.movementX * 0.002;
+  pitch -= e.movementY * 0.002;
+  if(pitch > 0.5) pitch = 0.5; if(pitch < -0.5) pitch = -0.5;
+});
+document.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+document.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+function init(){
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87CEEB);
+  scene.fog = new THREE.Fog(0x87CEEB, 30, 90);
+  camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 200);
+  renderer = new THREE.WebGLRenderer({antialias:true});
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  document.body.appendChild(renderer.domElement);
+
+  // Light
+  let sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(20,30,10); sun.castShadow = true; scene.add(sun);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+
+  // Ground - Island
+  let ground = new THREE.Mesh(new THREE.CircleGeometry(32, 32), new THREE.MeshLambertMaterial({color:0x7ED6A8}));
+  ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+  // Sand ring
+  let sand = new THREE.Mesh(new THREE.RingGeometry(32, 38, 32), new THREE.MeshLambertMaterial({color:0xFFE8A0}));
+  sand.rotation.x = -Math.PI/2; sand.position.y = -0.02; scene.add(sand);
+  // Water
+  let water = new THREE.Mesh(new THREE.PlaneGeometry(300,300), new THREE.MeshLambertMaterial({color:0x2A7FFF, transparent:true, opacity:0.9}));
+  water.rotation.x = -Math.PI/2; water.position.y = -0.1; scene.add(water);
+
+  // Trees
+  function tree(x,z){
+    let trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3,0.4,2,8), new THREE.MeshLambertMaterial({color:0x8B5A2B}));
+    trunk.position.set(x,1,z); trunk.castShadow=true; scene.add(trunk);
+    let leaves = new THREE.Mesh(new THREE.SphereGeometry(1.6,10,10), new THREE.MeshLambertMaterial({color:0x2E8B57}));
+    leaves.position.set(x,3.2,z); leaves.castShadow=true; scene.add(leaves);
+  }
+  tree(-8,-6); tree(9,-4); tree(-12,2); tree(12,4); tree(4,-10); tree(-5,8);
+
+  // House
+  let house = new THREE.Mesh(new THREE.BoxGeometry(4,3,4), new THREE.MeshLambertMaterial({color:0xFFF5E6}));
+  house.position.set(-6,1.5,6); house.castShadow=true; scene.add(house);
+  let roof = new THREE.Mesh(new THREE.ConeGeometry(3.5,2,4), new THREE.MeshLambertMaterial({color:0xE86A4A}));
+  roof.position.set(-6,4,6); roof.rotation.y=Math.PI/4; roof.castShadow=true; scene.add(roof);
+
+  // Lighthouse
+  let light = new THREE.Mesh(new THREE.CylinderGeometry(0.8,1.2,7,10), new THREE.MeshLambertMaterial({color:0xffffff}));
+  light.position.set(6,3.5,-8); light.castShadow=true; scene.add(light);
+  let top = new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,10), new THREE.MeshLambertMaterial({color:0xFFD166}));
+  top.position.set(6,7.5,-8); scene.add(top);
+
+  // Boat
+  let boat = new THREE.Mesh(new THREE.BoxGeometry(3,1,1.5), new THREE.MeshLambertMaterial({color:0x8B5A2B}));
+  boat.position.set(0,0.2,20); scene.add(boat);
+
+  // Stars - golden spheres
+  let starPos = [[-10,8],[10,10],[0,-12],[-14,-2],[14,-1]];
+  starPos.forEach((p,i)=>{
+    let s = new THREE.Mesh(new THREE.SphereGeometry(0.6,12,12), new THREE.MeshLambertMaterial({color:0xFFD166, emissive:0xFFD166, emissiveIntensity:0.4}));
+    s.position.set(p[0],1.5,p[1]); s.userData.id=i; scene.add(s); stars.push(s);
+  });
+  animate();
+}
+
+let whisperEl = document.getElementById('whisper');
+let lastWhisper = 0;
+function showWhisper(text){
+  let now = Date.now();
+  if(now - lastWhisper < 2000) return;
+  lastWhisper = now;
+  whisperEl.style.display = 'block';
+  whisperEl.innerHTML = text;
+  setTimeout(()=> whisperEl.style.display='none', 5000);
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  if(started){
+    let speed = 0.12;
+    let forward = (keys['w']?1:0) - (keys['s']?1:0);
+    let right = (keys['d']?1:0) - (keys['a']?1:0);
+    let sin = Math.sin(yaw), cos = Math.cos(yaw);
+    player.x += (right*cos + forward*sin) * speed;
+    player.z += (-forward*cos + right*sin) * speed;
+    // Keep inside island
+    let d = Math.sqrt(player.x*player.x + player.z*player.z);
+    if(d > 30){ player.x *= 30/d; player.z *= 30/d; }
+    camera.position.set(player.x, 3, player.z);
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+
+    // Check stars
+    stars.forEach((s,i)=>{
+      if(s.visible){
+        let dx = s.position.x - player.x, dz = s.position.z - player.z;
+        if(Math.sqrt(dx*dx+dz*dz) < 2){
+          s.visible = false; score++;
+          document.getElementById('score').innerText = score;
+          showWhisper("⭐ You found a star! " + score + "/5 — Your hope is growing. Keep walking.");
+          if(score===5) showWhisper("🎉 You found all 5 stars! You walked the whole island. Now go to the lighthouse — it has a message for you.");
+        }
+      }
+    });
+    // Check places
+    let dl = Math.sqrt((player.x-6)**2 + (player.z+8)**2);
+    if(dl < 3) showWhisper("<b>🗼 Lighthouse:</b> You are the light in your own life. Even in dark ocean, you shine.");
+    let dh = Math.sqrt((player.x+6)**2 + (player.z-6)**2);
+    if(dh < 3) showWhisper("<b>🏠 Home:</b> This is your safe place. No matter how far you go, you can always come back.");
+  }
+  // Spin stars
+  stars.forEach(s=> s.rotation.y += 0.03);
+  renderer.render(scene, camera);
+}
+init();
+window.addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
